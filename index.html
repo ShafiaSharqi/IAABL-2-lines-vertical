@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perception and judgment studies</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--ink:#16181d;--mut:#5b616b;--rule:#d6d9df;--acc:#2f5bea;--accInk:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#121316;--card:#1b1d22;--ink:#eceef2;--mut:#9aa0aa;--rule:#33363d;--acc:#7b9bff;--accInk:#0e1220}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+h1,h2{font-weight:600;line-height:1.15;margin:0 0 14px}h1{font-size:clamp(26px,5vw,36px)}h2{font-size:clamp(21px,3.6vw,26px)}
+p{margin:0 0 14px;max-width:66ch}.mute{color:var(--mut);font-size:15px}
+header{max-width:900px;margin:0 auto;padding:18px 16px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+header b{font-weight:600}#part{color:var(--mut)}
+main{max-width:900px;margin:12px auto 40px;padding:0 16px}
+#app{background:var(--card);border-radius:14px;padding:clamp(20px,4vw,40px);min-height:400px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 22px;border-radius:8px;border:0;background:var(--acc);color:var(--accInk);cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:17px;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:10px 12px}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;align-items:center}
+.frame{width:min(100%,60vh,560px);aspect-ratio:1;border:1px solid var(--rule);border-radius:10px;display:block;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink)}
+.cue{min-height:26px;color:var(--mut);font-size:15px;text-align:center}
+.stage{margin:14px 0 6px}.done{justify-content:center}
+.q label.big{display:block;font-size:20px;font-weight:500;margin-bottom:14px;max-width:60ch}
+.q .in{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.q input[type=number]{width:200px}
+.chk{display:flex;gap:10px;align-items:center;margin:8px 0}.chk input{width:22px;height:22px;padding:0}
+.frag{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin:18px 0}
+.frag div{border:1px solid var(--rule);border-radius:10px;padding:14px;font-size:26px;letter-spacing:.12em;font-weight:500;display:flex;align-items:center;justify-content:center;gap:2px}
+.frag input{width:46px;height:46px;padding:0;text-align:center;font-size:24px;text-transform:uppercase;font-weight:500}
+textarea{width:100%;min-height:110px}
+pre{background:var(--bg);border-radius:8px;padding:14px;font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<header><b>Perception &amp; judgment studies</b><span id="part">Welcome</span></header>
+<main><div id="app" aria-live="polite"><h1>Loading…</h1></div></main>
+
+<script>
+(function(){
+// ===== SETTINGS =====
+// 1) Paste your Google Apps Script web app link between the quotes (it ends with /exec)
+var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxUO8dQiONNkj6z0LA3CYFiAjUSYB09NXnVVzs6ELPl9QeCSePf-i1vZc4L22XOFzs/exec';
+// 2) Set to true if you want participants to type their name (optional box on the first screen)
+var ASK_NAME = false;
+// ====================
+
+var LONG = [710, 750, 790, 730, 770, 720];
+var SHORT = [200, 230, 190, 215, 225, 205];
+var Y0 = 940, MAXL = 900, SHOW = 2000, BLANK = 500;
+
+var TARGETS = [
+  {id:'ganga',   q:'How long is the Ganga river, from its source to the sea?', u:'km'},
+  {id:'qutub',   q:'How tall is the Qutub Minar in Delhi?', u:'metres'},
+  {id:'chennai', q:'What is the average daily maximum temperature in Chennai in May?', u:'\u00B0C'}
+];
+var DECOYS = [
+  {id:'rail',  q:'In what year did the first passenger train run in India?', u:'year'},
+  {id:'piano', q:'How many keys does a standard piano have?', u:'keys'}
+];
+// type: large / small = scored word completions; hit = the letter that makes that word
+var FRAGS = [
+  {id:'long',   w:'_ONG',  hit:'L', type:'large'},
+  {id:'big',    w:'B_G',   hit:'I', type:'large'},
+  {id:'tall',   w:'_ALL',  hit:'T', type:'large'},
+  {id:'huge',   w:'H_GE',  hit:'U', type:'large'},
+  {id:'short',  w:'SH_RT', hit:'O', type:'small'},
+  {id:'tiny',   w:'T_NY',  hit:'I', type:'small'},
+  {id:'small',  w:'SM_LL', hit:'A', type:'small'},
+  {id:'little', w:'LI_TLE',hit:'T', type:'small'},
+  {id:'f1', w:'GLA_', type:'filler'}, {id:'f2', w:'_EN',  type:'filler'},
+  {id:'f3', w:'PO_',  type:'filler'}, {id:'f4', w:'K_YS', type:'filler'},
+  {id:'f5', w:'C_ST', type:'filler'}, {id:'f6', w:'_UMP', type:'filler'}
+];
+
+var $ = function(s){ return document.querySelector(s); };
+var app = $('#app'), partEl = $('#part');
+var D = {};
+
+function shuffle(a){
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function set(part, html){ partEl.textContent = part; app.innerHTML = html; window.scrollTo(0, 0); }
+function svg(inner){
+  return '<svg class="frame" viewBox="0 0 1000 1000" role="img" aria-label="Drawing area">' + inner + '</svg>';
+}
+
+function welcome(){
+  set('Welcome',
+    '<h1>Perception and judgment studies</h1>' +
+    '<p>You will complete three short tasks. They take about 10 minutes in total. Taking part is voluntary, and you can close this page at any time.</p>' +
+    '<p>Please finish everything in one sitting, and don\u2019t look anything up.</p>' +
+    (ASK_NAME ? '<p><label for="nm">Your name (optional)</label><br><input id="nm" type="text" maxlength="60" autocomplete="name"></p>' : '') +
+    '<p class="mute">' + (ASK_NAME ? 'Your answers will be linked to the name you give.' : 'Your answers are anonymous.') + '</p>' +
+    '<div class="row"><button id="go">Begin</button></div>');
+  $('#go').onclick = begin;
+}
+
+function assign(){
+  var fallback = {c: Math.random() < 0.5 ? 'long' : 'short', mode: 'random'};
+  if (ENDPOINT.indexOf('https://') !== 0) return Promise.resolve(fallback);
+  var ctl = new AbortController();
+  var timer = setTimeout(function(){ ctl.abort(); }, 2500);
+  return fetch(ENDPOINT + '?o=vertical', {signal: ctl.signal})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      clearTimeout(timer);
+      if (typeof j.long !== 'number' || typeof j.short !== 'number') return fallback;
+      var c = fallback.c;
+      if (j.long < j.short) c = 'long'; else if (j.short < j.long) c = 'short';
+      return {c: c, mode: 'balanced'};
+    })
+    .catch(function(){ clearTimeout(timer); return fallback; });
+}
+
+function begin(){
+  var g = $('#go'); g.disabled = true; g.textContent = 'Starting\u2026';
+  var nm = $('#nm');
+  var h = location.hash.slice(1);
+  var p = (h === 'long' || h === 'short') ? Promise.resolve({c: h, mode: 'forced'}) : assign();
+  p.then(function(a){
+    D = {
+      pid: 'P' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      name: nm ? nm.value.trim() : '', c: a.c, mode: a.mode, started: new Date().toISOString(),
+      trials: [], est: {}, frags: []
+    };
+    D.estOrder = shuffle(TARGETS).concat(DECOYS);
+    D.fragOrder = shuffle(FRAGS);
+    trial(0);
+  });
+}
+
+function trial(i){
+  var L = (D.c === 'long' ? LONG : SHORT)[i];
+  set('Task 1 of 3 \u00B7 Line ' + (i + 1) + ' of 6',
+    '<div class="cue">Look at the line carefully.</div><div class="stage">' +
+    svg('<line x1="500" y1="' + Y0 + '" x2="500" y2="' + (Y0 - L) + '" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>') +
+    '</div>');
+  setTimeout(function(){
+    app.querySelector('.cue').textContent = '';
+    app.querySelector('.stage').innerHTML = svg('');
+    setTimeout(function(){ respond(i, L); }, BLANK);
+  }, SHOW);
+}
+
+function respond(i, L){
+  set('Task 1 of 3 \u00B7 Line ' + (i + 1) + ' of 6',
+    '<div class="cue">Drag upward from the dot to match the length you saw.</div><div class="stage">' +
+    svg('<line id="r" x1="500" y1="' + Y0 + '" x2="500" y2="' + Y0 + '" stroke="currentColor" stroke-width="10" stroke-linecap="round"/><circle cx="500" cy="' + Y0 + '" r="11" fill="var(--acc)"/>') +
+    '</div><div class="row done"><button id="go" disabled>Done</button></div>');
+  var s = app.querySelector('svg'), r = s.querySelector('#r'), go = app.querySelector('#go');
+  var len = 0, down = false, adj = 0, t0 = performance.now();
+  s.setAttribute('tabindex', '0');
+  s.setAttribute('aria-label', 'Drag, or use the arrow keys, to set the line length');
+  function put(x){ len = Math.max(0, Math.min(MAXL, x)); r.setAttribute('y2', Y0 - len); go.disabled = len < 5; }
+  function at(e){ var b = s.getBoundingClientRect(); return Y0 - (e.clientY - b.top) / b.height * 1000; }
+  s.onpointerdown = function(e){ down = true; adj++; s.setPointerCapture(e.pointerId); put(at(e)); };
+  s.onpointermove = function(e){ if (down) put(at(e)); };
+  s.onpointerup = s.onpointercancel = function(){ down = false; };
+  s.onkeydown = function(e){
+    var k = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key];
+    if (k) { e.preventDefault(); adj++; put(len + k * (e.shiftKey ? 20 : 4)); }
+  };
+  go.onclick = function(){
+    D.trials.push({n: i + 1, target: L, response: Math.round(len), err: +((len - L) / L * 100).toFixed(1),
+      rt: Math.round(performance.now() - t0), adj: adj});
+    if (i < 5) trial(i + 1);
+    else bridge('Task 2 of 3', 'Thank you. That is the end of the first task.',
+      'The next task is a short general-knowledge questionnaire. Give your best estimate even if you are unsure.', function(){ est(0); });
+  };
+}
+
+function bridge(part, a, b, next){
+  set(part, '<h2>' + a + '</h2><p>' + b + '</p><div class="row"><button id="go">Continue</button></div>');
+  app.querySelector('#go').onclick = next;
+}
+
+function est(i){
+  var E = D.estOrder[i], isT = TARGETS.indexOf(E) >= 0;
+  set('Task 2 of 3 \u00B7 Question ' + (i + 1) + ' of ' + D.estOrder.length,
+    '<form class="q"><label class="big" for="v">' + esc(E.q) + '</label>' +
+    '<div class="in"><input id="v" type="number" inputmode="decimal" step="any" min="0" required> <span>' + esc(E.u) + '</span></div>' +
+    (isT ? '<p class="mute" style="margin-top:22px">Did you know the answer, or were you estimating?</p>' +
+      '<label class="chk"><input type="radio" name="k" value="knew" required> I knew it</label>' +
+      '<label class="chk"><input type="radio" name="k" value="estimated"> I estimated</label>' : '') +
+    '<div class="row"><button>Next</button></div></form>');
+  var f = app.querySelector('form'), t0 = performance.now();
+  f.v.focus();
+  f.onsubmit = function(e){
+    e.preventDefault();
+    var v = parseFloat(f.v.value);
+    if (!(v > 0)) { f.v.focus(); return; }
+    D.est[E.id] = {v: v, pos: i + 1, rt: Math.round(performance.now() - t0), k: isT ? f.k.value : ''};
+    if (i < D.estOrder.length - 1) est(i + 1);
+    else bridge('Task 3 of 3', 'Thanks, that completes the questions.',
+      'The last task is about completing words. Each item below is missing one letter. Type a letter to make an English word. Go with the first word that comes to mind, and don\u2019t use names of people or places.', frags);
+  };
+}
+
+function frags(){
+  var items = D.fragOrder.map(function(F, k){
+    return '<div>' + esc(F.w).replace('_', '<input id="f' + k + '" maxlength="1" aria-label="missing letter in ' + esc(F.w) + '" autocomplete="off" autocapitalize="characters">') + '</div>';
+  }).join('');
+  set('Task 3 of 3', '<h2>Complete each word</h2><p class="mute">Type one letter in each box.</p><div class="frag">' + items + '</div><div class="row"><button id="go" disabled>Next</button></div>');
+  var ins = Array.prototype.slice.call(app.querySelectorAll('.frag input')), go = app.querySelector('#go');
+  ins.forEach(function(el, k){
+    el.oninput = function(){
+      el.value = el.value.replace(/[^a-z]/gi, '').toUpperCase();
+      if (el.value && ins[k + 1]) ins[k + 1].focus();
+      go.disabled = ins.some(function(x){ return !x.value; });
+    };
+  });
+  ins[0].focus();
+  go.onclick = function(){
+    D.frags = D.fragOrder.map(function(F, k){ return {id: F.id, type: F.type, hit: F.hit, letter: ins[k].value}; });
+    probe();
+  };
+}
+
+function probe(){
+  set('Almost done',
+    '<h2>Two last questions</h2>' +
+    '<label for="h" style="display:block;font-weight:600;margin-bottom:8px">In your own words, what do you think these tasks were about? Did any part seem connected to another?</label>' +
+    '<textarea id="h"></textarea>' +
+    '<label for="dev" style="display:block;font-weight:600;margin:20px 0 8px">What device are you using?</label>' +
+    '<select id="dev" style="min-height:46px"><option value="">Choose\u2026</option><option>Laptop with trackpad</option><option>Computer with mouse</option><option>Tablet</option><option>Phone</option></select>' +
+    '<div class="row"><button id="go">Finish</button></div>');
+  app.querySelector('#go').onclick = function(){
+    D.awareness = app.querySelector('#h').value.trim();
+    D.device = app.querySelector('#dev').value;
+    D.finished = new Date().toISOString();
+    finish();
+  };
+}
+
+function buildRow(){
+  var r = {timestamp: new Date().toISOString(), pid: D.pid, name: D.name, orientation: 'vertical', condition: D.c, assignMode: D.mode,
+           device: D.device, window: innerWidth + 'x' + innerHeight, started: D.started, finished: D.finished};
+  var sum = 0;
+  D.trials.forEach(function(t){
+    r['line' + t.n + '_target'] = t.target; r['line' + t.n + '_response'] = t.response;
+    r['line' + t.n + '_errorPct'] = t.err; r['line' + t.n + '_ms'] = t.rt; sum += t.err;
+  });
+  r.meanLineErrorPct = +(sum / D.trials.length).toFixed(1);
+  Object.keys(D.est).forEach(function(k){
+    var e = D.est[k];
+    r['est_' + k] = e.v; r['est_' + k + '_position'] = e.pos; r['est_' + k + '_ms'] = e.rt;
+    if (e.k) r['est_' + k + '_knew'] = e.k;
+  });
+  var large = 0, small = 0, orig = 0;
+  D.frags.forEach(function(f){
+    r['frag_' + f.id] = f.letter;
+    var ok = f.hit && f.letter === f.hit;
+    if (ok && f.type === 'large') large++;
+    if (ok && f.type === 'small') small++;
+    if (ok && (f.id === 'long' || f.id === 'big' || f.id === 'tall')) orig++;
+  });
+  r.largeScore = large; r.smallScore = small; r.netMagnitude = large - small; r.originalScore = orig;
+  r.awareness = D.awareness;
+  return r;
+}
+
+function finish(){
+  var row = buildRow(), json = JSON.stringify(row, null, 2);
+  set('Debrief',
+    '<h1>Thank you, you\u2019re finished</h1>' +
+    '<p>The three tasks were one study. We are testing whether copying long or short lines changes later numerical estimates and word choices, by priming a general sense of \u201Cbig\u201D or \u201Csmall\u201D.</p>' +
+    '<p>Please don\u2019t tell others about the study before they take part.</p>' +
+    '<p class="mute" id="st">Saving your answers\u2026</p>' +
+    '<div id="fb" hidden><p>Your answers could not be saved automatically. Please copy them and send them to the researcher.</p>' +
+    '<div class="row"><button id="cp">Copy my answers</button><span id="msg" class="mute"></span></div><pre id="js"></pre></div>');
+  function fail(){
+    $('#st').textContent = '';
+    $('#fb').hidden = false; $('#js').textContent = json;
+    $('#cp').onclick = function(){
+      var m = $('#msg');
+      (navigator.clipboard ? navigator.clipboard.writeText(json) : Promise.reject()).then(
+        function(){ m.textContent = 'Copied.'; }, function(){ m.textContent = 'Copy was blocked. Select the text below instead.'; });
+    };
+  }
+  if (ENDPOINT.indexOf('https://') !== 0) { fail(); return; }
+  fetch(ENDPOINT, {method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(row)})
+    .then(function(){ $('#st').textContent = 'Your answers have been sent.'; }, fail);
+}
+
+welcome();
+})();
+</script>
+</body>
+</html>
